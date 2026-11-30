@@ -96,6 +96,7 @@ const STATUS_OPTIONS: { value: string; label: string; dot?: string }[] = [
   { value: 'null', label: 'Borrador', dot: '#94a3b8' },
   { value: 'PENDING', label: 'Pendiente', dot: 'var(--c-amber)' },
   { value: 'APPROVED', label: 'Aprobado', dot: 'var(--c-lime)' },
+  { value: 'CORRECTION', label: 'Por corregir', dot: 'var(--c-amber)' },
   { value: 'REJECTED', label: 'Rechazado', dot: 'var(--c-red)' },
 ]
 
@@ -121,7 +122,7 @@ function errorMessageOf(error: unknown, fallback: string): string {
 }
 
 export default function IncidenciasPage() {
-  const { role: userRole } = useAppSelector((state) => state.auth)
+  const { role: userRole, roleKey, id: currentUserId } = useAppSelector((state) => state.auth)
   const permissions = getModulePermissions(userRole, 'incidencias')
   const statusOptions = userRole === 'validator' ? SENT_STATUS_OPTIONS : STATUS_OPTIONS
 
@@ -139,6 +140,7 @@ export default function IncidenciasPage() {
 
   const [incidencias, setIncidencias] = useState<Incidencia[]>([])
   const [showModal, setShowModal] = useState(false)
+  const [readOnlyPreview, setReadOnlyPreview] = useState(false)
   const [approvedReportId, setApprovedReportId] = useState<ID | null>(null)
   const [showPDFModal, setShowPDFModal] = useState(false)
   const [editItem, setEditItem] = useState<Incidencia | null>(null)
@@ -173,6 +175,8 @@ export default function IncidenciasPage() {
   const [department, setDepartment] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState('')
+  const [correction, setCorrection] = useState(false)
+  const [fixedDepartment, setFixedDepartment] = useState(false)
   const [rejectId, setRejectId] = useState<ID | null>(null)
   const [reason, setReason] = useState('')
   const [rejectError, setRejectError] = useState('')
@@ -417,7 +421,10 @@ export default function IncidenciasPage() {
   }
 
   function handleSendToValidator(reportId: ID) {
-    setDepartment('')
+    const item = filteredData.find(row => row.id === reportId)
+    const original = item?.status === 'correction' ? item.destination_department : null
+    setFixedDepartment(!!original)
+    setDepartment(original || '')
     setSendError('')
     setSendId(reportId)
   }
@@ -427,6 +434,7 @@ export default function IncidenciasPage() {
     setSending(true)
     try {
       await sendToValidator(sendId, department)
+      setSearchResult(null)
       setSendId(null)
       setRefreshTrigger(prev => prev + 1)
       setAlertModal({ isOpen: true, title: 'Informe enviado', message: 'La subgerencia seleccionada ya puede revisar el informe.', type: 'success' })
@@ -448,6 +456,7 @@ export default function IncidenciasPage() {
         setConfirmModal({ ...confirmModal, isOpen: false })
         try {
           await validateReport(reportId, true)
+          setReadOnlyPreview(false)
           setApprovedReportId(reportId)
           setRefreshTrigger(prev => prev + 1)
         } catch (error) {
@@ -462,7 +471,8 @@ export default function IncidenciasPage() {
     })
   }
 
-  function handleReject(reportId: ID) {
+  function handleReject(reportId: ID, forCorrection = false) {
+    setCorrection(forCorrection)
     setReason('')
     setRejectError('')
     setRejectId(reportId)
@@ -472,20 +482,21 @@ export default function IncidenciasPage() {
     if (!rejectId || rejecting || !reason.trim()) return
     setRejecting(true)
     try {
-      await validateReport(rejectId, false, reason.trim())
+      await validateReport(rejectId, false, reason.trim(), correction)
       setSearchResult(null)
       setRejectId(null)
       setRefreshTrigger(prev => prev + 1)
-      setAlertModal({ isOpen: true, title: 'Incidencia rechazada', message: 'La observación quedó guardada en el informe.', type: 'info' })
+      setAlertModal({ isOpen: true, title: correction ? 'Informe devuelto para corregir' : 'Incidencia rechazada', message: 'La observación quedó guardada en el informe.', type: 'info' })
     } catch (error) {
-      setRejectError(errorMessageOf(error, 'Error al rechazar la incidencia'))
+      setRejectError(errorMessageOf(error, 'No se pudo guardar la decisión'))
     } finally {
       setRejecting(false)
     }
   }
 
   function handleEdit(item: Incidencia) {
-    if (item.status === 'approved') {
+    if (item.status === 'approved' || roleKey === 'VIEWER' || (item.status === 'correction' && (!permissions.canSend || item.reporter_id !== currentUserId))) {
+      setReadOnlyPreview(item.status !== 'approved')
       setApprovedReportId(item.id)
       return
     }
@@ -598,11 +609,15 @@ export default function IncidenciasPage() {
                 registradoPor: r.user ? `${r.user.name} ${r.user.lastname}`.trim() : '',
                 dirigidoA: r.header?.to?.job || '',
                 destinatario: r.header?.to?.name || '',
+                copias: r.header?.cc || [],
                 media: r.media?.length ? r.media : r.bodycam ? [r.bodycam] : [],
                 ...serviceAssignment(r),
                 nombreCompleto: r.offender ? `${r.reported_name ?? r.offender.name} ${r.reported_lastname ?? r.offender.lastname}` : '',
                 destination_department: r.destination_department,
                 rejection_reason: r.rejection_reason,
+                correction_saved: r.correction_saved,
+                review_history: r.review_history,
+                reporter_id: r.user?.id,
                 status: r.process ? r.process.toLowerCase() : 'draft', // process: PENDING/APPROVED/REJECTED
                 evidences: r.evidences || [],
                 // Datos específicos de reportes de inasistencias
@@ -928,6 +943,7 @@ export default function IncidenciasPage() {
           onSend={handleSendToValidator}
           onApprove={handleApprove}
           onReject={handleReject}
+          currentUserId={currentUserId}
           startIndex={searchResult !== null ? ((isSearchMode && searchPagination) ? searchPagination.from - 1 : 0) : pagination.from - 1}
           canDelete={permissions.canDelete}
           canSend={permissions.canSend}
@@ -956,7 +972,7 @@ export default function IncidenciasPage() {
       )}
 
       {approvedReportId && (
-        <ModalInformeAprobado key={approvedReportId} id={approvedReportId} onClose={() => setApprovedReportId(null)} />
+        <ModalInformeAprobado key={approvedReportId} id={approvedReportId} allowUnapproved={readOnlyPreview} onClose={() => setApprovedReportId(null)} />
       )}
 
       {showPDFModal && editItem && (
@@ -966,14 +982,14 @@ export default function IncidenciasPage() {
             incidencia={editItem}
             inasistenciasHistoricas={getInasistenciasPorDNI(editItem.dni)}
             onClose={() => { setShowPDFModal(false); setEditItem(null) }}
-            onSave={() => setRefreshTrigger(prev => prev + 1)}
+            onSave={() => { setSearchResult(null); setRefreshTrigger(prev => prev + 1) }}
           />
         ) : (
           <ModalPDFInforme
             incidencia={editItem}
             inasistenciasHistoricas={getInasistenciasPorDNI(editItem.dni)}
             onClose={() => { setShowPDFModal(false); setEditItem(null) }}
-            onSave={() => setRefreshTrigger(prev => prev + 1)}
+            onSave={() => { setSearchResult(null); setRefreshTrigger(prev => prev + 1) }}
           />
         )
       )}
@@ -990,7 +1006,7 @@ export default function IncidenciasPage() {
               icon={<FiSend />}
               placeholder="Selecciona una subgerencia"
               value={department}
-              disabled={sending}
+              disabled={sending || fixedDepartment}
               invalid={!!sendError}
               onChange={setDepartment}
               options={[
@@ -1004,16 +1020,16 @@ export default function IncidenciasPage() {
       )}
 
       {rejectId && (
-        <Modal title="Rechazar informe" onClose={() => { if (!rejecting) setRejectId(null) }}
+        <Modal title={correction ? 'Solicitar corrección' : 'Rechazar informe'} onClose={() => { if (!rejecting) setRejectId(null) }}
           footer={<>
             <Button variant="secondary" disabled={rejecting} onClick={() => setRejectId(null)}>Cancelar</Button>
             <Button variant="danger" disabled={rejecting || !reason.trim()} onClick={confirmRejection}>
-              {rejecting ? 'Guardando…' : 'Rechazar informe'}
+              {rejecting ? 'Guardando…' : correction ? 'Devolver para corregir' : 'Rechazar informe'}
             </Button>
           </>}>
-          <Field label="Observación del rechazo" required hint="Quien registró el informe podrá leer esta observación." error={rejectError}>
+          <Field label={correction ? 'Qué debe corregir el reportante' : 'Observación del rechazo'} required hint="Quien registró el informe podrá leer esta observación." error={rejectError}>
             <Textarea required autoFocus rows={4} maxLength={2000} value={reason} disabled={rejecting}
-              placeholder="Explica por qué rechazas el informe." onChange={e => setReason(e.target.value)} />
+              placeholder={correction ? 'Indica qué debe cambiar antes de reenviarlo.' : 'Explica por qué rechazas el informe.'} onChange={e => setReason(e.target.value)} />
           </Field>
         </Modal>
       )}

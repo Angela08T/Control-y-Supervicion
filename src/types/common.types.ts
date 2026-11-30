@@ -54,7 +54,7 @@ export const MODELS = [
 ] as const;
 export type Model = (typeof MODELS)[number];
 
-export const PROCESSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export const PROCESSES = ['PENDING', 'APPROVED', 'REJECTED', 'CORRECTION'] as const;
 export type Process = (typeof PROCESSES)[number];
 
 export const SHIFTS = ['M', 'T', 'N'] as const;

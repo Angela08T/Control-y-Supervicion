@@ -1,6 +1,6 @@
 import type { ID, ISODateString, Mode } from './common.types';
 import type { Absence } from './offender.types';
-import type { Evidence, ReportMedium, ReportHeader, ServiceAssignment } from './report.types';
+import type { Evidence, ReportMedium, ReportHeader, ReportReview, ServiceAssignment } from './report.types';
 
 /** Media type selected in ModalIncidencia. */
 export const TIPOS_MEDIO = ['bodycam', 'camara', 'radio'] as const;
@@ -10,7 +10,7 @@ export type TipoMedio = (typeof TIPOS_MEDIO)[number];
 export type MedioLabel = 'Bodycam' | 'Cámara' | 'Otro';
 
 /** Lowercased `process` or 'draft' when process is null. */
-export type IncidenciaStatus = 'draft' | 'pending' | 'approved' | 'rejected';
+export type IncidenciaStatus = 'draft' | 'pending' | 'approved' | 'rejected' | 'correction';
 
 /** Turno as shown in the form (full name) or as initial. */
 export type Turno = 'Mañana' | 'Tarde' | 'Noche' | 'M' | 'T' | 'N';
@@ -71,6 +71,9 @@ export interface IncidenciaForm extends ServiceAssignment {
 export interface Incidencia extends ServiceAssignment {
   destination_department?: string | null;
   rejection_reason?: string | null;
+  correction_saved?: boolean;
+  review_history?: ReportReview[];
+  reporter_id?: ID;
   id: ID;
   code: string | null;
   dni: string;

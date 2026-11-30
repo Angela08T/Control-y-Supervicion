@@ -199,7 +199,7 @@ export default function RolesPage() {
 
   const selected = useMemo(() => roles.find((role) => role.id === selectedId) ?? null, [roles, selectedId])
   const isNew = selectedId === 'new'
-  const locked = selected?.key === SUPER_ROLE
+  const locked = selected?.key === SUPER_ROLE || selected?.key === 'VIEWER'
   const readOnly = locked || (isNew ? !canCreate : !canEdit)
 
   const original: Draft = isNew ? EMPTY_DRAFT : selected ? toDraft(selected) : EMPTY_DRAFT
@@ -476,7 +476,7 @@ export default function RolesPage() {
 
             {locked ? (
               <p className="m-0 flex shrink-0 items-center gap-2 border-b border-line bg-primary/5 px-5 py-2.5 text-[13px] text-primary dark:text-accent-light">
-                <FiLock aria-hidden /> El Administrador siempre tiene todos los permisos y no se puede limitar.
+                <FiLock aria-hidden /> {selected?.key === 'VIEWER' ? 'El Visualizador solo puede consultar informes.' : 'El Administrador siempre tiene todos los permisos y no se puede limitar.'}
               </p>
             ) : (
               <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-5 py-2.5 max-sm:px-4">

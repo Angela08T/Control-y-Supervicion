@@ -98,7 +98,7 @@ const defaultState: IncidenciaForm = {
   cargo: '',
   regLab: '',
   fechaFalta: '',
-  conCopia: true,  // Cambiado a true porque la API requiere al menos 1 CC
+  conCopia: true,
   cc: [],
   subjectId: null,  // ID del asunto para la API
   lackId: null      // ID de la falta para la API
@@ -432,12 +432,6 @@ export default function ModalIncidencia({ initial, onClose, onSave }: ModalIncid
       return;
     }
 
-    // Validar que haya al menos 1 persona en CC (la API lo requiere)
-    if (!form.cc || form.cc.length === 0) {
-      toast.warning('Debes seleccionar al menos 1 persona para copia (CC)');
-      return;
-    }
-
     // Validar ubicación (la API requiere coordenadas y dirección)
     if (!form.ubicacion || !form.ubicacion.coordinates || !form.ubicacion.address) {
       toast.warning('Debes seleccionar una ubicación en el mapa');
@@ -481,7 +475,7 @@ export default function ModalIncidencia({ initial, onClose, onSave }: ModalIncid
     hecho: !!(form.asunto && form.falta && form.fechaIncidente && form.horaIncidente),
     ubicacion: !!(form.jurisdiccion && form.ubicacion?.address),
     medio: medioCompleto,
-    destinatarios: !!(form.dirigidoA && form.destinatario && (form.cc || []).length > 0),
+    destinatarios: !!(form.dirigidoA && form.destinatario),
   }
 
   const pasos: StepInfo[] = [
@@ -941,9 +935,9 @@ export default function ModalIncidencia({ initial, onClose, onSave }: ModalIncid
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <span className="text-[13px] font-semibold text-content">
-                      Con copia a<span className="ml-0.5 text-danger">*</span>
+                      Con copia a (opcional)
                     </span>
-                    <p className="m-0 text-xs text-muted">Al menos 1 persona recibe copia del reporte.</p>
+                    <p className="m-0 text-xs text-muted">Puedes agregar al jefe de operaciones.</p>
                   </div>
                   <Button
                     variant={mostrarSelectorCC ? 'ghost' : 'secondary'}

@@ -31,7 +31,7 @@ export interface IncidenciaDetailPanelProps {
   onDelete: (id: ID, status: IncidenciaStatus) => void
   onSend: (id: ID) => void
   onApprove: (id: ID) => void
-  onReject: (id: ID) => void
+  onReject: (id: ID, correction?: boolean) => void
   canDelete: boolean
   canSendToValidator: boolean
   canValidateReport: boolean
@@ -147,7 +147,21 @@ export default function IncidenciaDetailPanel({
           </p>
         )}
 
-        {item.status === 'rejected' && item.rejection_reason && (
+        {!!item.review_history?.length && (
+          <section>
+            <Titulo>Historial de validación</Titulo>
+            <ol className="grid gap-2">
+              {item.review_history.map(entry => (
+                <li key={entry.id}>
+                  <strong>{{ CORRECTION: 'Devuelto para corregir', PENDING: 'Corregido y reenviado', APPROVED: 'Aprobado', REJECTED: 'Rechazado' }[entry.process]}</strong>
+                  {' · '}{entry.actor}{' · '}{new Date(entry.created_at).toLocaleString('es-PE')}
+                  {entry.observation && <p className="m-0 whitespace-pre-wrap break-words">{entry.observation}</p>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+        {item.status === 'rejected' && !item.review_history?.length && item.rejection_reason && (
           <section className="rounded-xl border border-danger/25 bg-danger/6 px-4 py-3">
             <Titulo>Observación del rechazo</Titulo>
             <p className="m-0 whitespace-pre-wrap break-words text-sm text-content">{item.rejection_reason}</p>
@@ -223,20 +237,20 @@ export default function IncidenciaDetailPanel({
           ))}
 
         <Button variant="secondary" icon={<FiFileText />} onClick={run(() => onEdit(item))}>
-          Ver PDF
+          {item.status === 'correction' && canSendToValidator ? 'Editar corrección' : 'Ver PDF'}
         </Button>
 
         {canSendToValidator && (
           <div className="flex items-center gap-1">
-            <Button icon={<FiSend />} disabled={!hasImage} aria-describedby={!hasImage ? helpId : undefined} onClick={run(() => onSend(item.id))}>
-              Enviar a validación
+            <Button icon={<FiSend />} disabled={!hasImage || (item.status === 'correction' && !item.correction_saved)} aria-describedby={!hasImage ? helpId : undefined} onClick={run(() => onSend(item.id))}>
+              {item.status === 'correction' ? 'Reenviar a validación' : 'Enviar a validación'}
             </Button>
-            {!hasImage && <span className="group relative inline-flex">
+            {(!hasImage || (item.status === 'correction' && !item.correction_saved)) && <span className="group relative inline-flex">
               <button type="button" className="cursor-help rounded p-1 text-muted" aria-label="¿Por qué está deshabilitado el envío?" aria-describedby={helpId}>
                 <FiHelpCircle aria-hidden />
               </button>
               <span id={helpId} role="tooltip" className="pointer-events-none absolute bottom-full right-0 z-10 mb-1 hidden w-56 rounded-lg bg-slate-900 px-3 py-2 text-xs text-white group-hover:block group-focus-within:block">
-                Adjunta y guarda al menos una imagen en el borrador para enviarlo a validación.
+                {!hasImage ? 'Adjunta y guarda al menos una imagen para enviarlo a validación.' : 'Guarda la corrección antes de reenviar el informe.'}
               </span>
             </span>}
           </div>
@@ -244,6 +258,7 @@ export default function IncidenciaDetailPanel({
 
         {canValidateReport && (
           <>
+            <Button variant="secondary" icon={<FiRotateCcw />} onClick={run(() => onReject(item.id, true))}>Corregir</Button>
             <Button variant="danger" icon={<FiX />} onClick={run(() => onReject(item.id))}>
               Rechazar
             </Button>

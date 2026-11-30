@@ -32,6 +32,7 @@ export default function Badge({ tone = 'neutral', dot = true, className, childre
 }
 
 const processMap: Record<string, { label: string; tone: BadgeTone }> = {
+  correction: { label: 'Por corregir', tone: 'warning' },
   draft: { label: 'Borrador', tone: 'neutral' },
   pending: { label: 'Pendiente', tone: 'warning' },
   approved: { label: 'Aprobado', tone: 'success' },

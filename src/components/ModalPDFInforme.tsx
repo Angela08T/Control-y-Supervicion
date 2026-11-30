@@ -1,3 +1,4 @@
+import { reportCopies } from '../utils/reportCopies'
 import { readReportLinks, writeReportLinks } from '../utils/reportOpening'
 import { describeReportMedia, medioLabel } from '../utils/incidenciaFormat'
 import ServiceAssignmentFields from './ServiceAssignmentFields'
@@ -816,7 +817,7 @@ Se adjuntan las evidencias:`
     // Si hay imágenes nuevas, actualizar el reporte en el backend
     const nuevasImagenes = formData.imagenes.filter(img => !img.isExisting)
 
-    if (nuevasImagenes.length > 0 || formData.descripcionAdicional || (!isAbsenceReport && incidencia.dni)) {
+    if (incidencia.status !== 'correction' && (nuevasImagenes.length > 0 || formData.descripcionAdicional || (!isAbsenceReport && incidencia.dni))) {
       setSavingReport(true)
       try {
         await persistReport()
@@ -898,6 +899,8 @@ Se adjuntan las evidencias:`
   }
 
   const esInasistencia = incidencia.falta && incidencia.falta.startsWith('Inasistencia')
+  const copies = incidencia.copias || (incidencia.cc || []).map(name => ({ name, job: '' }))
+  const visibleCopies = esInasistencia ? copies : reportCopies(copies, incidencia.destination_department)
 
   // Filas del reporte de inasistencias, ya normalizadas para la tabla (escritorio) y las tarjetas (movil)
   const nombreDe = (v: unknown): string =>
@@ -1062,6 +1065,12 @@ Se adjuntan las evidencias:`
           )
         }
       >
+          {incidencia.status === 'correction' && (
+            <div className="rounded-xl border border-line p-4">
+              <strong>Observación del validador</strong>
+              <p className="whitespace-pre-wrap">{incidencia.review_history?.filter(entry => entry.process === 'CORRECTION').slice(-1)[0]?.observation}</p>
+            </div>
+          )}
           {/* Encabezado del informe */}
           <StepSection id="inf-encabezado" n={numero('inf-encabezado')} title="Encabezado" icon={<FiFileText />} description="A quién va dirigido el informe.">
             <div className={fieldGrid}>
@@ -1094,11 +1103,11 @@ Se adjuntan las evidencias:`
             <dl className={readBlock}>
               <ReadOnlyItem label="De">Control y Supervisión</ReadOnlyItem>
               <ReadOnlyItem label="Asunto">{incidencia.asunto}</ReadOnlyItem>
-              {incidencia.cc && incidencia.cc.length > 0 && (
+              {visibleCopies.length > 0 && (
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-muted">Con copia a</dt>
                   <dd className="m-0 mt-1 flex flex-wrap gap-1.5">
-                    {incidencia.cc.map(c => (
+                    {visibleCopies.map(({ name: c }) => (
                       <span key={c} className="rounded-md bg-primary/8 px-2 py-0.5 text-xs font-semibold text-primary dark:bg-primary/20 dark:text-accent-light">
                         {c}
                       </span>

@@ -120,6 +120,7 @@ export interface StatusBarProps {
   pending: number;
   draft: number;
   rejected: number;
+  correction: number;
   total: number;
   /** Barra mas alta, con leyenda (resumen general) */
   large?: boolean;
@@ -129,12 +130,13 @@ const SEGMENTOS = [
   { key: 'approved', cls: 'bg-viz-approved', label: 'Aprobadas', color: 'var(--viz-approved)' },
   { key: 'pending', cls: 'bg-viz-pending', label: 'Pendientes', color: 'var(--viz-pending)' },
   { key: 'draft', cls: 'bg-viz-draft', label: 'Borradores', color: 'var(--viz-draft)' },
+  { key: 'correction', cls: 'bg-violet-600', label: 'Por corregir', color: '#7c3aed' },
   { key: 'rejected', cls: 'bg-viz-rejected', label: 'Rechazadas', color: 'var(--viz-rejected)' },
 ] as const
 
-function StatusBar({ approved, pending, draft, rejected, total, large = false }: StatusBarProps) {
+function StatusBar({ approved, pending, draft, rejected, correction, total, large = false }: StatusBarProps) {
   if (total === 0) return <span className="text-sm text-muted">—</span>
-  const vals = { approved, pending, draft, rejected }
+  const vals = { approved, pending, draft, rejected, correction }
   const segments = SEGMENTOS.filter(s => vals[s.key] > 0)
   const summary = segments.map(s => `${vals[s.key]} ${s.label.toLowerCase()}`).join(', ')
   return (
@@ -285,7 +287,7 @@ function TabUsuarios({ start, end, vista }: TabUsuariosProps) {
     finally { setLoading(false) }
   }
 
-  const general     = data?.general || { total: 0, draft: 0, pending: 0, approved: 0, rejected: 0 }
+  const general     = data?.general || { total: 0, draft: 0, pending: 0, approved: 0, rejected: 0, correction: 0 }
   const todos       = [...(data?.performance || [])].sort((a, b) => b.total - a.total)
   const performance = todos.filter(u =>
     !search.trim() || `${u.name} ${u.lastname}`.toLowerCase().includes(search.toLowerCase())
@@ -448,7 +450,7 @@ function TabUsuarios({ start, end, vista }: TabUsuariosProps) {
                     <td className={cn(TD_RIGHT, u.rejected ? 'font-semibold text-red-ink' : 'text-muted')}>{u.rejected}</td>
                     <td className={incTableTd}>
                       <StatusBar approved={u.approved} pending={u.pending}
-                        draft={u.draft} rejected={u.rejected} total={u.total} />
+                        draft={u.draft} correction={u.correction} rejected={u.rejected} total={u.total} />
                     </td>
                   </tr>
                 ))}
