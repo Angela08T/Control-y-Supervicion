@@ -1,3 +1,4 @@
+import { reportCopies } from '../utils/reportCopies'
 import { assignmentFields, isOptionalAssignmentField } from '../utils/serviceAssignment'
 import type { Opening } from '../utils/reportOpening'
 import { formatReportMedia } from '../utils/incidenciaFormat'
@@ -234,6 +235,7 @@ interface IncidenciaInforme {
   media?: ReportMedium[] | null
   asunto: string
   falta: string
+  destination_department?: string | null
   copias?: Recipient[]
   cc?: string[] | null
 }
@@ -603,7 +605,7 @@ const PDFLinks = ({ links }: PDFLinksProps) => {
 function ApprovedReportContent({ report, fecha, opening }: { report: ReportWithEvidences; fecha?: string | null; opening: Partial<Opening> }) {
   const person = report.offender
   return <>
-    <ReportHeading code={report.code} to={report.header?.to} cc={report.header?.cc || []}
+    <ReportHeading code={report.code} to={report.header?.to} cc={reportCopies(report.header?.cc || [], report.destination_department)}
       subject={[report.subject?.name, report.lack?.name].filter(Boolean).join(', ')} fecha={fecha} />
     {person
       ? <PersonReportBody person={{ ...report, ...person, name: [person.name, person.lastname].filter(Boolean).join(' ') }}
@@ -687,7 +689,7 @@ const InformePDFDocument = ({
           : <>
               {isAbsence ? <PDFInfoSection formData={formData} incidencia={incidencia} /> :
                 <ReportHeading code={formData.numeroInforme} to={{ name: formData.destinatarioNombre || '', job: formData.destinatarioCargo || '' }}
-                  cc={incidencia.copias || (incidencia.cc || []).map(name => ({ name, job: '' }))}
+                  cc={reportCopies(incidencia.copias || (incidencia.cc || []).map(name => ({ name, job: '' })), incidencia.destination_department)}
                   subject={[incidencia.asunto, incidencia.falta].filter(Boolean).join(', ')} fecha={formData.fecha} />}
               <PDFBody formData={formData} incidencia={incidencia} />
               {!isAbsence && !!incidencia.media?.length && <Text style={styles.bodyText}>Medios: {formatReportMedia(incidencia.media)}</Text>}

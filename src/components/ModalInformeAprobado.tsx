@@ -6,7 +6,7 @@ import Modal from './UI/Modal'
 import type { Absence } from '../types/offender.types'
 import api from '../api/config'
 import { getReportWithEvidences } from '../api/report'
-import { getAttendances } from '../api/offender'
+import { getAttendances, type AttendanceOffenderRow } from '../api/offender'
 import { trackPDFDownload } from '../utils/storage'
 import logoSJL from '../assets/logo-sjl.png?inline'
 import InformePDFDocument from './PDFDocument'
@@ -19,7 +19,9 @@ function fechaLarga(date: string) {
 }
 
 async function filasInasistencia(period: Absence) {
-  const result = await getAttendances(period.start.slice(0, 10), period.end.slice(0, 10), period.mode)
+  const result = period.id
+    ? (await api.get<{ data: AttendanceOffenderRow[] }>(`/attendance/report-period/${period.id}`)).data
+    : await getAttendances(period.start.slice(0, 10), period.end.slice(0, 10), period.mode)
   return result.data.flatMap(person =>
     (person.dates || []).filter(day => day.date && !day.delete_at).map(day => ({
       nombreCompleto: [person.lastname, person.name].filter(Boolean).join(' ') || person.fullname,
@@ -52,12 +54,12 @@ async function uniqueAttachments(images: { base64: Blob | null; anexo: string }[
   return kept
 }
 
-async function generarInforme(id: string) {
+async function generarInforme(id: string, allowUnapproved: boolean) {
   const report = await getReportWithEvidences(id)
-  if (report?.process !== 'APPROVED' || !report.code) {
+  if (!report || (!allowUnapproved && report.process !== 'APPROVED') || (report.process === 'APPROVED' && !report.code)) {
     throw new Error('El informe aún no tiene un código de aprobación.')
   }
-  if (!report.signature?.startsWith('data:image/png;base64,')) {
+  if (report.process === 'APPROVED' && !report.signature?.startsWith('data:image/png;base64,')) {
     throw new MissingSignatureError('El servidor no entregó la firma del jefe. Revisa que el backend actualizado esté en ejecución y vuelve a intentar.')
   }
   const periods = report.absences || []
@@ -76,17 +78,17 @@ async function generarInforme(id: string) {
   const { opening, references } = readReportLinks(report.link)
   const doc = <InformePDFDocument
     approvedReport={report}
-    signature={report.signature}
+    signature={report.process === 'APPROVED' ? report.signature : undefined}
     incidencia={{ asunto: report.subject.name, falta: report.lack?.name || '' }}
     formData={{ fecha: fechaLarga(report.date), imagenes: await uniqueAttachments(images), ...opening, links: references }}
     logoBase64={logoSJL}
     esInasistencia={periods.length > 0}
     inasistenciasHistoricas={attendance.flat()}
   />
-  return { blob: await pdf(doc).toBlob(), code: report.code, missing: images.filter(image => !image.base64).length }
+  return { blob: await pdf(doc).toBlob(), code: report.code || id, missing: images.filter(image => !image.base64).length }
 }
 
-export default function ModalInformeAprobado({ id, onClose }: { id: string; onClose: () => void }) {
+export default function ModalInformeAprobado({ id, allowUnapproved = false, onClose }: { id: string; allowUnapproved?: boolean; onClose: () => void }) {
   const [file, setFile] = useState<{ url: string; code: string; missing: number } | null>(null)
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -94,22 +96,22 @@ export default function ModalInformeAprobado({ id, onClose }: { id: string; onCl
   useEffect(() => {
     let active = true
     let url: string | undefined
-    generarInforme(id).then(({ blob, code, missing }) => {
+    generarInforme(id, allowUnapproved).then(({ blob, code, missing }) => {
       if (active) {
         url = URL.createObjectURL(blob)
         setFile({ url, code, missing })
       }
     }).catch(error => {
-      if (active) setError(error instanceof MissingSignatureError ? error.message : 'No se pudo cargar el PDF del informe aprobado.')
+      if (active) setError(error instanceof MissingSignatureError ? error.message : 'No se pudo cargar el PDF del informe.')
     })
     return () => {
       active = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [id, attempt])
+  }, [id, attempt, allowUnapproved])
 
   return (
-    <Modal size="xl" title={`Informe aprobado ${file?.code || ''}`} onClose={onClose}
+    <Modal size="xl" title={allowUnapproved ? 'Consulta del informe' : `Informe aprobado ${file?.code || ''}`} onClose={onClose}
       footer={<>
         {error && <button onClick={() => { setError(''); setAttempt(n => n + 1) }}>Reintentar</button>}
         {file && <a className="font-semibold text-primary" href={file.url} download={'Informe_' + file.code + '.pdf'}
@@ -117,7 +119,7 @@ export default function ModalInformeAprobado({ id, onClose }: { id: string; onCl
       </>}>
       {file && file.missing > 0 && <p role="status">Archivos de evidencia no disponibles: {file.missing}. Sus anexos están identificados en el PDF.</p>}
       {error ? <p role="alert">{error}</p> : file
-        ? <iframe title="Vista previa del informe aprobado" src={file.url} className="h-[70vh] w-full border-0" />
+        ? <iframe title="Vista previa del informe" src={file.url} className="h-[70vh] w-full border-0" />
         : <p role="status">Preparando el PDF…</p>}
     </Modal>
   )

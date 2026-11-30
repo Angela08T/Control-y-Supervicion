@@ -54,6 +54,7 @@ export interface ProcessCounters {
   pending: number;
   approved: number;
   rejected: number;
+  correction: number;
 }
 
 /** Per-user row of /dashboard/performance. */

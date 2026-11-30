@@ -17,7 +17,7 @@ export interface Recipient {
   job: string;
 }
 
-/** Backend `HeaderDto` (stored as Json in Report.header). cc requires at least 1 item. */
+/** Backend `HeaderDto` (stored as Json in Report.header). */
 export interface ReportHeader {
   to: Recipient;
   cc: Recipient[];
@@ -69,6 +69,14 @@ export interface ReportMedium {
   name: string | null;
 }
 
+export interface ReportReview {
+  id: number;
+  process: Process;
+  observation: string | null;
+  actor: string;
+  created_at: ISODateString;
+}
+
 export interface Report extends ServiceAssignment {
   id: ID;
   address: string | null;
@@ -85,6 +93,8 @@ export interface Report extends ServiceAssignment {
   /** null = draft (not sent to validator yet). */
   destination_department?: string | null;
   rejection_reason?: string | null;
+  correction_saved?: boolean;
+  review_history?: ReportReview[];
   process: Process | null;
   shift: Shift | null;
   evidences: Evidence[];

@@ -219,6 +219,9 @@ export const getReports = async (page = 1, limit = 10, filters: ReportFilters = 
         nombreCompleto: r.offender ? `${r.reported_name ?? r.offender.name} ${r.reported_lastname ?? r.offender.lastname}`.trim() : '',
         destination_department: r.destination_department,
         rejection_reason: r.rejection_reason,
+        correction_saved: r.correction_saved,
+        review_history: r.review_history,
+        reporter_id: r.user?.id,
         status: r.process ? (r.process.toLowerCase() as IncidenciaStatus) : 'draft', // process: PENDING/APPROVED/REJECTED
         evidences: r.evidences || [],
         message: r.message || '', // Mensaje/descripción adicional del reporte
@@ -341,6 +344,9 @@ export const getReportById = async (reportId: ID): Promise<FoundResult<Incidenci
         nombreCompleto: r.offender ? `${r.reported_name ?? r.offender.name} ${r.reported_lastname ?? r.offender.lastname}`.trim() : '',
         destination_department: r.destination_department,
         rejection_reason: r.rejection_reason,
+        correction_saved: r.correction_saved,
+        review_history: r.review_history,
+        reporter_id: r.user?.id,
         status: r.process ? (r.process.toLowerCase() as IncidenciaStatus) : 'draft', // process: PENDING/APPROVED/REJECTED
         evidences: r.evidences || [],
         message: r.message || '', // Mensaje/descripción adicional del reporte
@@ -588,9 +594,9 @@ export const sendToValidator = async (reportId: ID, destination_department: stri
  * @param {boolean} approved - true para aprobar, false para rechazar
  * @returns {Promise<Object>} - Respuesta del servidor
  */
-export const validateReport = async (reportId: ID, approved: boolean, rejection_reason?: string): Promise<ApiResponse<Report>> => {
+export const validateReport = async (reportId: ID, approved: boolean, rejection_reason?: string, correction = false): Promise<ApiResponse<Report>> => {
   try {
-    const response = await api.patch<ApiResponse<Report>>(`/report/${reportId}/validate`, { approved, rejection_reason })
+    const response = await api.patch<ApiResponse<Report>>(`/report/${reportId}/validate`, { approved, rejection_reason, correction })
     return response.data
   } catch (error) {
     if (error instanceof AxiosError && error.response) {

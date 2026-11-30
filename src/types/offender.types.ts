@@ -145,6 +145,7 @@ export interface AbsenceEntity {
 
 /** Absence embedded in a report (select start/end/mode). */
 export interface Absence {
+  id?: ID;
   start: ISODateString;
   end: ISODateString;
   mode: Mode;
