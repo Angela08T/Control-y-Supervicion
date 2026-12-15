@@ -34,6 +34,7 @@ export interface IncidenciaDetailPanelProps {
   onReject: (id: ID, correction?: boolean) => void
   canDelete: boolean
   canSendToValidator: boolean
+  canEditCorrection: boolean
   canValidateReport: boolean
   /** Solo en modo panel lateral: muestra la X y cierra tras cada accion */
   onClose?: () => void
@@ -73,6 +74,7 @@ export default function IncidenciaDetailPanel({
   onReject,
   canDelete,
   canSendToValidator,
+  canEditCorrection,
   canValidateReport,
   onClose,
   titleId,
@@ -147,21 +149,41 @@ export default function IncidenciaDetailPanel({
           </p>
         )}
 
-        {!!item.review_history?.length && (
+        {!!item.review_history?.some(entry => ['SENT', 'CORRECTION_REQUESTED', 'RESUBMITTED', 'APPROVED', 'REJECTED'].includes(entry.action || '') || (!entry.action && ['CORRECTION', 'PENDING', 'APPROVED', 'REJECTED'].includes(entry.process || ''))) && (
           <section>
-            <Titulo>Historial de validación</Titulo>
-            <ol className="grid gap-2">
-              {item.review_history.map(entry => (
-                <li key={entry.id}>
-                  <strong>{{ CORRECTION: 'Devuelto para corregir', PENDING: 'Corregido y reenviado', APPROVED: 'Aprobado', REJECTED: 'Rechazado' }[entry.process]}</strong>
-                  {' · '}{entry.actor}{' · '}{new Date(entry.created_at).toLocaleString('es-PE')}
-                  {entry.observation && <p className="m-0 whitespace-pre-wrap break-words">{entry.observation}</p>}
-                </li>
-              ))}
+            <Titulo>Seguimiento</Titulo>
+            <ol className="relative m-0 grid list-none gap-3 border-l border-line pl-4">
+              {item.review_history.filter(entry => {
+                const action = entry.action || ''
+                return ['SENT', 'CORRECTION_REQUESTED', 'RESUBMITTED', 'APPROVED', 'REJECTED'].includes(action) ||
+                  (!action && ['CORRECTION', 'PENDING', 'APPROVED', 'REJECTED'].includes(entry.process || ''))
+              }).map(entry => {
+                const legacyLabels: Record<string, string> = {
+                  CORRECTION: 'Se envió a corregir',
+                  PENDING: 'Corrección enviada',
+                  APPROVED: 'Aprobado',
+                  REJECTED: 'Rechazo total',
+                }
+                const labels: Record<string, string> = {
+                  SENT: 'Se envió',
+                  CORRECTION_REQUESTED: 'Se envió a corregir',
+                  RESUBMITTED: 'Corrección enviada',
+                  APPROVED: 'Aprobado',
+                  REJECTED: 'Rechazo total',
+                }
+                const label = labels[entry.action || ''] || legacyLabels[entry.process || '']
+                return (
+                  <li key={entry.id} className="relative">
+                    <span className="absolute -left-[21px] top-1.5 size-2.5 rounded-full bg-primary ring-2 ring-surface" aria-hidden />
+                    <strong>{label}</strong>{' · '}{entry.actor_name && entry.actor_name !== entry.actor ? `${entry.actor_name} (@${entry.actor})` : entry.actor}{' · '}{new Date(entry.created_at).toLocaleString('es-PE')}
+                    {entry.observation && <p className="m-0 mt-1 text-sm text-content">{entry.observation}</p>}
+                  </li>
+                )
+              })}
             </ol>
           </section>
         )}
-        {item.status === 'rejected' && !item.review_history?.length && item.rejection_reason && (
+        {item.status === 'rejected' && item.rejection_reason && (
           <section className="rounded-xl border border-danger/25 bg-danger/6 px-4 py-3">
             <Titulo>Observación del rechazo</Titulo>
             <p className="m-0 whitespace-pre-wrap break-words text-sm text-content">{item.rejection_reason}</p>
@@ -237,7 +259,7 @@ export default function IncidenciaDetailPanel({
           ))}
 
         <Button variant="secondary" icon={<FiFileText />} onClick={run(() => onEdit(item))}>
-          {item.status === 'correction' && canSendToValidator ? 'Editar corrección' : 'Ver PDF'}
+          {item.status === 'correction' && canEditCorrection ? 'Editar corrección' : 'Ver PDF'}
         </Button>
 
         {canSendToValidator && (

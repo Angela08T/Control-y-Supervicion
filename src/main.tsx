@@ -14,6 +14,13 @@ declare global {
   }
 }
 
+// La autenticación anterior se guardaba en localStorage y sobrevivía al cierre del navegador.
+try {
+  localStorage.removeItem('persist:root')
+} catch {
+  // El almacenamiento local puede estar deshabilitado por el navegador.
+}
+
 // Polyfill para @react-pdf/renderer
 window.Buffer = Buffer
 

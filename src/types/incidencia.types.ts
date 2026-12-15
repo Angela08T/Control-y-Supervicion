@@ -74,6 +74,7 @@ export interface Incidencia extends ServiceAssignment {
   correction_saved?: boolean;
   review_history?: ReportReview[];
   reporter_id?: ID;
+  createdBy?: string;
   id: ID;
   code: string | null;
   dni: string;

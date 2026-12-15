@@ -71,9 +71,11 @@ export interface ReportMedium {
 
 export interface ReportReview {
   id: number;
-  process: Process;
+  process: Process | null;
+  action?: string | null;
   observation: string | null;
   actor: string;
+  actor_name?: string | null;
   created_at: ISODateString;
 }
 
@@ -96,6 +98,8 @@ export interface Report extends ServiceAssignment {
   correction_saved?: boolean;
   review_history?: ReportReview[];
   process: Process | null;
+  created_at: ISODateString;
+  updated_at: ISODateString;
   shift: Shift | null;
   evidences: Evidence[];
   deleted_at: ISODateString | null;

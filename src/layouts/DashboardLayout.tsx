@@ -104,6 +104,16 @@ export default function DashboardLayout() {
       .finally(() => setReady(true))
   }, [dispatch])
 
+  // Renueva la sesión mientras la aplicación permanece abierta; al cerrar el navegador,
+  // Redis la libera al vencer el TTL corto aunque el cierre no alcance a enviar una petición.
+  useEffect(() => {
+    if (!auth.token) return
+    const heartbeat = window.setInterval(() => {
+      void getMe().catch(() => {})
+    }, 60_000)
+    return () => window.clearInterval(heartbeat)
+  }, [auth.token])
+
   // Al navegar, el panel movil se cierra
   useEffect(() => {
     setMobileOpen(false)
