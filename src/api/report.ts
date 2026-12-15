@@ -222,12 +222,13 @@ export const getReports = async (page = 1, limit = 10, filters: ReportFilters = 
         correction_saved: r.correction_saved,
         review_history: r.review_history,
         reporter_id: r.user?.id,
+        createdBy: r.user ? `${r.user.name} ${r.user.lastname}`.trim() : undefined,
         status: r.process ? (r.process.toLowerCase() as IncidenciaStatus) : 'draft', // process: PENDING/APPROVED/REJECTED
         evidences: r.evidences || [],
         message: r.message || '', // Mensaje/descripción adicional del reporte
         link: r.link || '', // Links del reporte (separados por \n)
-        createdAt: r.lack?.created_at || r.date,
-        updatedAt: r.lack?.updated_at || r.date,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
         deletedAt: r.deleted_at || null, // Fecha de eliminación (soft delete)
         // Datos específicos de reportes de inasistencias
         isAbsenceReport: isAbsenceReport,
@@ -347,12 +348,13 @@ export const getReportById = async (reportId: ID): Promise<FoundResult<Incidenci
         correction_saved: r.correction_saved,
         review_history: r.review_history,
         reporter_id: r.user?.id,
+        createdBy: r.user ? `${r.user.name} ${r.user.lastname}`.trim() : undefined,
         status: r.process ? (r.process.toLowerCase() as IncidenciaStatus) : 'draft', // process: PENDING/APPROVED/REJECTED
         evidences: r.evidences || [],
         message: r.message || '', // Mensaje/descripción adicional del reporte
         link: r.link || '', // Links del reporte (separados por \n)
-        createdAt: r.lack?.created_at || r.date,
-        updatedAt: r.lack?.updated_at || r.date,
+        createdAt: r.created_at,
+        updatedAt: r.updated_at,
         deletedAt: r.deleted_at || null, // Fecha de eliminación (soft delete)
         // Datos específicos de reportes de inasistencias
         isAbsenceReport: isAbsenceReport,

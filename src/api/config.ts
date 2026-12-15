@@ -4,7 +4,7 @@ import type { AuthState } from '@/types';
 // Función para obtener el token desde localStorage (redux-persist)
 const getTokenFromStorage = (): AuthState['token'] => {
   try {
-    const persistRoot = localStorage.getItem('persist:root');
+    const persistRoot = sessionStorage.getItem('persist:root');
     if (persistRoot) {
       const parsed: { auth?: string } = JSON.parse(persistRoot);
       if (parsed.auth) {

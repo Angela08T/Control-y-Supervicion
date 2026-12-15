@@ -37,6 +37,7 @@ export interface IncidenciasTableProps {
   /** @deprecated La bandeja no numera filas; se ignora. */
   startIndex?: number
   canDelete?: boolean
+  canEdit?: boolean
   canSend?: boolean
   canValidate?: boolean
   /** Pie de la lista (la paginacion) */
@@ -56,6 +57,7 @@ export default function IncidenciasTable({
   onReject,
   currentUserId,
   canDelete = true,
+  canEdit = false,
   canSend = false,
   canValidate = false,
   footer,
@@ -70,7 +72,8 @@ export default function IncidenciasTable({
   const flagsOf = (item: Incidencia) => {
     const itemStatus = item.status ? item.status.toLowerCase() : 'draft'
     return {
-      canSendToValidator: !item.deletedAt && canSend && (itemStatus === 'draft' || (itemStatus === 'correction' && item.reporter_id === currentUserId)),
+      canEditCorrection: !item.deletedAt && itemStatus === 'correction' && (item.reporter_id === currentUserId || canEdit || canSend),
+      canSendToValidator: !item.deletedAt && ((itemStatus === 'draft' && canSend) || (itemStatus === 'correction' && (canEdit || canSend))),
       canValidateReport: !item.deletedAt && canValidate && itemStatus === 'pending',
     }
   }
@@ -84,6 +87,7 @@ export default function IncidenciasTable({
     onReject,
     canDelete,
     canSendToValidator: flagsOf(selected).canSendToValidator,
+    canEditCorrection: flagsOf(selected).canEditCorrection,
     canValidateReport: flagsOf(selected).canValidateReport,
   }
 

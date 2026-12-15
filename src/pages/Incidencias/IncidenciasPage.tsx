@@ -495,7 +495,8 @@ export default function IncidenciasPage() {
   }
 
   function handleEdit(item: Incidencia) {
-    if (item.status === 'approved' || roleKey === 'VIEWER' || (item.status === 'correction' && (!permissions.canSend || item.reporter_id !== currentUserId))) {
+    const canCorrect = item.reporter_id === currentUserId || permissions.canEdit || permissions.canSend
+    if (item.status === 'approved' || roleKey === 'VIEWER' || (item.status === 'correction' && !canCorrect)) {
       setReadOnlyPreview(item.status !== 'approved')
       setApprovedReportId(item.id)
       return
@@ -618,6 +619,7 @@ export default function IncidenciasPage() {
                 correction_saved: r.correction_saved,
                 review_history: r.review_history,
                 reporter_id: r.user?.id,
+                createdBy: r.user ? `${r.user.name} ${r.user.lastname}`.trim() : undefined,
                 status: r.process ? r.process.toLowerCase() : 'draft', // process: PENDING/APPROVED/REJECTED
                 evidences: r.evidences || [],
                 // Datos específicos de reportes de inasistencias
@@ -626,8 +628,8 @@ export default function IncidenciasPage() {
                 absenceStart: absenceData?.start || null,
                 absenceEnd: absenceData?.end || null,
                 absenceMode: absenceData?.mode || null, // JUSTIFIED o UNJUSTIFIED
-                createdAt: r.lack?.created_at || r.date,
-                updatedAt: r.lack?.updated_at || r.date
+                createdAt: r.created_at,
+                updatedAt: r.updated_at
               }
             }) as Incidencia[]
 
@@ -946,6 +948,7 @@ export default function IncidenciasPage() {
           currentUserId={currentUserId}
           startIndex={searchResult !== null ? ((isSearchMode && searchPagination) ? searchPagination.from - 1 : 0) : pagination.from - 1}
           canDelete={permissions.canDelete}
+          canEdit={permissions.canEdit}
           canSend={permissions.canSend}
           canValidate={permissions.canValidate}
           footer={
