@@ -10,6 +10,8 @@ import { useAppSelector } from '@/store/hooks'
 import logoSJL from '../assets/logo-sjl.png'
 import { trackPDFDownload } from '../utils/storage'
 import { getReportWithEvidences, updateReportWithEvidences, getEvidenceImageUrl, deleteEvidence } from '../api/report'
+import api from '../api/config'
+import { isAxiosError } from 'axios'
 import { getAttendances } from '../api/offender'
 import InformePDFDocument from './PDFDocument'
 import FirmaInforme from './FirmaInforme'
@@ -54,6 +56,8 @@ interface ImagenInforme {
   file?: File
   savedCaption?: string
   isExisting: boolean
+  /** Guardada en el backend pero su archivo no se pudo descargar: sigue contando para el limite de 5 */
+  loadError?: string
 }
 
 /** Campos del estado formData del modal. */
@@ -493,71 +497,46 @@ Se adjuntan las evidencias:`
         if (reportData && reportData.evidences && reportData.evidences.length > 0) {
 
           // Cargar las imágenes existentes y convertirlas a base64 para el PDF
+          // Cada imagen guardada se descarga con el cliente api (mismo token que el resto de la app).
+          // Si una falla se mantiene en la lista: el backend la sigue contando para el limite de 5.
           const imagenesExistentes = await Promise.all(
-            reportData.evidences.map(async (ev): Promise<ImagenInforme | null> => {
+            reportData.evidences.map(async (ev): Promise<ImagenInforme> => {
+              const base = {
+                id: ev.id,
+                name: `evidence_${ev.id}.jpg`,
+                url: ev.imageUrl,
+                anexo: ev.description || '',
+                savedCaption: ev.description || '',
+                isExisting: true
+              }
               try {
-
-                // Obtener el token de localStorage
-                const getToken = (): string | null | undefined => {
-                  try {
-                    const persistRoot = localStorage.getItem('persist:root')
-                    if (persistRoot) {
-                      const parsed = JSON.parse(persistRoot) as { auth?: string }
-                      if (parsed.auth) {
-                        const authState = JSON.parse(parsed.auth) as { token?: string | null }
-                        return authState.token
-                      }
-                    }
-                  } catch (error) {
-                  }
-                  return null
-                }
-
-                const token = getToken()
-
-                // Obtener la imagen como blob con autenticación
-                const response = await fetch(ev.imageUrl, {
-                  method: 'GET',
-                  headers: token ? {
-                    'Authorization': `Bearer ${token}`
-                  } : {}
-                })
-
-                if (!response.ok) {
-                  throw new Error(`Error al cargar imagen: ${response.status} ${response.statusText}`)
-                }
-
-                const blob = await response.blob()
-
-                // Convertir blob a base64
-                const base64 = await new Promise<string>((resolve) => {
+                const { data: blob } = await api.get<Blob>(ev.path, { responseType: 'blob' })
+                const base64 = await new Promise<string>((resolve, reject) => {
                   const reader = new FileReader()
                   reader.onloadend = () => resolve(reader.result as string)
+                  reader.onerror = () => reject(reader.error)
                   reader.readAsDataURL(blob)
                 })
-
-                return {
-                  id: ev.id,
-                  name: `evidence_${ev.id}.jpg`,
-                  url: ev.imageUrl,
-                  base64: base64,
-                  anexo: ev.description || '',
-                  savedCaption: ev.description || '',
-                  isExisting: true // Marcar como imagen existente
-                }
+                return { ...base, base64 }
               } catch (error) {
-                return null
+                const status = isAxiosError(error) ? error.response?.status : undefined
+                const loadError = status === 404 ? 'El archivo no está en el servidor'
+                  : status ? `El servidor respondió ${status}` : 'No se pudo descargar'
+                console.error(`Evidencia ${ev.id} (${ev.path}):`, error)
+                return { ...base, base64: '', loadError }
               }
             })
           )
 
-          // Filtrar imágenes que se cargaron exitosamente
-          const imagenesValidas = imagenesExistentes.filter((img): img is ImagenInforme => img !== null)
+          const fallidas = imagenesExistentes.filter(img => img.loadError).length
+          if (fallidas > 0) {
+            toast.warning(`${fallidas} de ${imagenesExistentes.length} imágenes guardadas no se pudieron cargar. Se muestran marcadas; puedes eliminarlas y volver a subirlas.`)
+          }
 
           if (!active) return
           setFormData(prev => ({
             ...prev,
-            imagenes: imagenesValidas,
+            imagenes: imagenesExistentes,
             descripcionAdicional: reportData.message || prev.descripcionAdicional,
             ...readReportLinks(reportData.link).opening,
             links: readReportLinks(reportData.link).references
@@ -573,6 +552,8 @@ Se adjuntan las evidencias:`
           }))
         }
       } catch (error) {
+        console.error('Error al cargar las evidencias del informe:', error)
+        if (active) toast.error('No se pudieron cargar las imágenes guardadas de este informe. Cierra y vuelve a abrirlo antes de subir más.')
       } finally {
         if (active) setLoadingEvidences(false)
       }
@@ -1335,11 +1316,19 @@ Se adjuntan las evidencias:`
                             aria-label={`Ver anexo ${index + 1} en detalle`}
                             className="group/img block size-full cursor-zoom-in border-none bg-transparent p-0"
                           >
-                            <img
-                              src={img.base64 || img.url}
-                              alt={img.anexo || img.name}
-                              className="size-full object-cover transition-transform duration-300 group-hover/img:scale-[1.03]"
-                            />
+                            {img.loadError ? (
+                              <span className="flex size-full flex-col items-center justify-center gap-1 px-4 text-center text-xs text-muted">
+                                <FiAlertTriangle className="text-2xl text-amber-500" aria-hidden />
+                                <span className="font-semibold text-content">Imagen guardada, no se pudo mostrar</span>
+                                <span>{img.loadError}. Elimínala y vuelve a subirla.</span>
+                              </span>
+                            ) : (
+                              <img
+                                src={img.base64 || img.url}
+                                alt={img.anexo || img.name}
+                                className="size-full object-cover transition-transform duration-300 group-hover/img:scale-[1.03]"
+                              />
+                            )}
                             <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-slate-900/0 transition-colors duration-200 group-hover/img:bg-slate-900/35 group-focus-visible/img:bg-slate-900/35">
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-900 opacity-0 shadow-lg transition-opacity duration-200 group-hover/img:opacity-100 group-focus-visible/img:opacity-100">
                                 <FiMaximize2 aria-hidden /> Ver en detalle
